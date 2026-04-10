@@ -1,0 +1,62 @@
+---
+title: "REST API endpoints for Patrimonio LoadImages"
+description: "Patrimonio LoadImages exposes six REST endpoints for uploading, querying, and retrieving heritage asset images linked to MongoDB records."
+---
+
+Patrimonio LoadImages is a Node.js/Express microservice that accepts image uploads, stores them in Cloudinary, and links each upload to its corresponding heritage asset record in MongoDB. The API requires no authentication and is designed to run within an internal network. All endpoints are served under the `/api/upload` prefix, except for the health check.
+
+## Base URL
+
+```
+http://localhost:3000
+```
+
+The default port is `3000`. You can override it with the `PORT` environment variable.
+
+<Note>
+  All upload endpoints expect `multipart/form-data` requests. Do not send JSON bodies to upload endpoints — the server will not parse them.
+</Note>
+
+## Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/upload/single` | Upload one image and link it to a MongoDB record |
+| `POST` | `/api/upload/batch` | Upload up to 200 images in a single request |
+| `GET` | `/api/upload/search/:noResguardo` | Look up a MongoDB record by NO. RESGUARDO |
+| `GET` | `/api/upload/collections` | List all collections with document counts |
+| `GET` | `/api/upload/images/:noResguardo` | Retrieve all stored images for a NO. RESGUARDO |
+| `GET` | `/health` | Service health check |
+
+## Supported image formats
+
+The service accepts the following MIME types:
+
+- `image/jpeg`
+- `image/png`
+- `image/webp`
+- `image/gif`
+- `image/tiff`
+
+Any other file type is rejected before upload.
+
+## File limits
+
+| Limit | Value |
+|-------|-------|
+| Maximum file size | 200 MB per file |
+| Maximum files per batch | 200 files per request |
+
+## Common error codes
+
+| Status | Meaning |
+|--------|---------|
+| `400` | No file was included in the request |
+| `404` | No MongoDB record found for the given NO. RESGUARDO |
+| `413` | File exceeds 200 MB, or more than 200 files were sent |
+| `422` | File received but no matching record found in any collection |
+| `500` | Internal server error |
+
+<Info>
+  The batch endpoint (`POST /api/upload/batch`) always returns HTTP `200`, even when some files fail. Check the `failed` count and individual `results` entries to identify per-file errors.
+</Info>

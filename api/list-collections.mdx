@@ -1,0 +1,62 @@
+---
+title: "GET /api/upload/collections"
+description: "List all MongoDB collections in the configured database with their document counts. Useful for auditing available asset categories."
+---
+
+This endpoint returns every collection present in the connected MongoDB database along with the number of documents each collection contains. You can use it to audit which asset categories are available, verify that data was imported correctly, or display a summary to end users before they begin an upload session.
+
+## Request
+
+**Method:** `GET`  
+**Path:** `/api/upload/collections`
+
+This endpoint takes no parameters.
+
+## Response fields
+
+<ResponseField name="ok" type="boolean" required>
+  Always `true` on a successful response.
+</ResponseField>
+
+<ResponseField name="collections" type="object[]" required>
+  Array of collection summary objects, one entry per collection.
+  <Expandable title="properties">
+    <ResponseField name="collection" type="string">
+      Name of the MongoDB collection.
+    </ResponseField>
+    <ResponseField name="documents" type="number">
+      Number of documents currently in the collection.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Collections listed successfully |
+| `500` | Internal server error (e.g., database connection failure) |
+
+## Example
+
+```bash
+curl http://localhost:3000/api/upload/collections
+```
+
+### 200 — success
+
+```json
+{
+  "ok": true,
+  "collections": [
+    { "collection": "muebles", "documents": 1482 },
+    { "collection": "computo", "documents": 347 },
+    { "collection": "vehiculos", "documents": 58 },
+    { "collection": "imagenes", "documents": 904 }
+  ]
+}
+```
+
+<Info>
+  The `imagenes` collection stores Cloudinary upload records created by this service and is included in the listing alongside the asset collections.
+</Info>

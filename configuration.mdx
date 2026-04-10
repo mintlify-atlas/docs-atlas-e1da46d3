@@ -1,0 +1,76 @@
+---
+title: "Configure credentials and environment variables"
+description: "Set up your Cloudinary API keys, MongoDB connection string, database name, and server port for Patrimonio LoadImages using environment variables."
+---
+
+Patrimonio LoadImages reads all runtime configuration from environment variables. There are no config files to edit beyond your `.env` — copy `.env.example` to `.env`, fill in your credentials, and the service is ready to run. This approach keeps secrets out of source control and makes it straightforward to deploy the same codebase across development, staging, and production environments with different credentials.
+
+<Warning>
+  Never commit your `.env` file or real credentials to version control. The `.env.example` file in the repository contains placeholder values only and is safe to commit. Add `.env` to your `.gitignore` if it is not already there.
+</Warning>
+
+## Environment variables
+
+<ParamField path="CLOUDINARY_CLOUD_NAME" type="string" required>
+  Your Cloudinary cloud name, found in the [Cloudinary Console](https://console.cloudinary.com) under **Settings → Account**. This is the top-level namespace under which all your media assets are stored.
+</ParamField>
+
+<ParamField path="CLOUDINARY_API_KEY" type="string" required>
+  Your Cloudinary API key. Found alongside the cloud name in **Settings → API Keys**. Required for authenticating all upload and management requests.
+</ParamField>
+
+<ParamField path="CLOUDINARY_API_SECRET" type="string" required>
+  Your Cloudinary API secret. Treat this like a password — it authorizes write operations to your Cloudinary account. Never expose it in client-side code or logs.
+</ParamField>
+
+<ParamField path="MONGO_URI" type="string" required>
+  Your MongoDB connection string in SRV format. For MongoDB Atlas, this looks like:
+
+  ```
+  mongodb+srv://username:password@cluster0.jy2fgtv.mongodb.net/?appName=Cluster0
+  ```
+
+  The service attempts an SRV connection first. If the SRV DNS lookup fails, it automatically falls back to a direct replica set URI. See [MongoDB connection fallback](#mongodb-connection-fallback) below for details.
+</ParamField>
+
+<ParamField path="MONGO_DB_NAME" type="string" required default="PatrimonioDB">
+  The name of the MongoDB database that contains your heritage asset collections (e.g., `bienes_control`, `bienes_muebles`, `bienes_computo`). The service queries all collections in this database when searching for a NO. RESGUARDO match.
+</ParamField>
+
+<ParamField path="PORT" type="number" default="3000">
+  The port the Express server listens on. Defaults to `3000` if not set. Set this to `3001` or another value if port 3000 is already in use on your machine.
+</ParamField>
+
+<ParamField path="NODE_ENV" type="string" default="development">
+  The runtime environment. Accepts `development` or `production`. In `development`, the service uses nodemon for auto-reload (when started with `npm run dev`) and produces more verbose error output.
+</ParamField>
+
+## .env.example template
+
+Use this as your starting point. Copy it to `.env` and replace every value with your actual credentials before starting the service.
+
+```bash
+CLOUDINARY_CLOUD_NAME=Root
+CLOUDINARY_API_KEY=489978954615412
+CLOUDINARY_API_SECRET=PsncfzkK2fCL-2PDpZAYV7EpcMk
+MONGO_URI=mongodb+srv://Arturo:<password>@cluster0.jy2fgtv.mongodb.net/?appName=Cluster0
+MONGO_DB_NAME=PatrimonioDB
+PORT=3001
+NODE_ENV=development
+```
+
+## MongoDB connection fallback
+
+The service uses a `connectWithFallback()` function defined in `src/config/database.js` that makes MongoDB Atlas connectivity more resilient in environments where SRV DNS resolution is unreliable.
+
+When the service starts, it attempts to connect using the `MONGO_URI` value you provide (typically an SRV-format Atlas URI). If that connection fails — for example, because the DNS resolver in your environment cannot resolve `_mongodb._tcp.` SRV records — it automatically retries using a direct replica set URI instead.
+
+<Info>
+  If you want to skip the SRV lookup entirely and connect directly, you can set an optional `MONGO_URI_NOSRV` variable in your `.env` file with a direct replica set connection string. The service will use this value for the fallback attempt instead of deriving one automatically. This is useful in private network or containerized environments where SRV DNS is not available.
+
+  ```bash
+  MONGO_URI_NOSRV=mongodb://username:password@shard-00-00.jy2fgtv.mongodb.net:27017,shard-00-01.jy2fgtv.mongodb.net:27017,shard-00-02.jy2fgtv.mongodb.net:27017/?ssl=true&replicaSet=atlas-xxxxx&authSource=admin
+  ```
+</Info>
+
+You do not need to configure the fallback manually in most cases. If both connection attempts fail, the service logs the error and exits so that the problem is immediately visible rather than silently degraded.

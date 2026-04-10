@@ -1,0 +1,107 @@
+---
+title: "GET /api/upload/search/:noResguardo"
+description: "Look up a heritage asset record in MongoDB by its NO. RESGUARDO identifier before uploading. Returns the record and its collection name."
+---
+
+Use this endpoint to verify that a NO. RESGUARDO identifier exists in MongoDB before sending an upload. The service searches all configured collections and returns the matched record along with the collection it belongs to. This is useful for validating asset identifiers without uploading any files.
+
+## Request
+
+**Method:** `GET`  
+**Path:** `/api/upload/search/:noResguardo`
+
+<ParamField path="noResguardo" type="string" required>
+  The NO. RESGUARDO value to search for. URL-encode any spaces or special characters (e.g., `1%20ATTO` for `1 ATTO`). The server trims leading and trailing whitespace automatically.
+</ParamField>
+
+<Tip>
+  Use this endpoint to pre-validate identifiers before running a batch upload. This helps you catch typos or missing records before spending time uploading files.
+</Tip>
+
+## Response fields
+
+<ResponseField name="found" type="boolean" required>
+  `true` when a matching record was found; `false` when no record exists for the given identifier.
+</ResponseField>
+
+<ResponseField name="noResguardo" type="string" required>
+  The NO. RESGUARDO value that was searched, after URL-decoding and trimming.
+</ResponseField>
+
+<ResponseField name="collection" type="string">
+  Name of the MongoDB collection where the record was found. Only present when `found` is `true`.
+</ResponseField>
+
+<ResponseField name="record" type="object">
+  The full MongoDB document. Only present when `found` is `true`.
+  <Expandable title="properties">
+    <ResponseField name="_id" type="string">
+      MongoDB ObjectId of the matched document.
+    </ResponseField>
+    <ResponseField name="noResguardo" type="string">
+      NO. RESGUARDO value stored in the record.
+    </ResponseField>
+    <ResponseField name="descripcion" type="string">
+      Description of the heritage asset.
+    </ResponseField>
+    <ResponseField name="resguardante" type="string">
+      Name of the person responsible for the asset.
+    </ResponseField>
+    <ResponseField name="unidadAdmin" type="string">
+      Administrative unit that holds the asset.
+    </ResponseField>
+    <ResponseField name="ubicacion" type="string">
+      Physical location of the asset.
+    </ResponseField>
+    <ResponseField name="condicion" type="string">
+      Condition of the asset (e.g., `REGULAR`, `BUENO`, `MALO`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable message. Present in the `404` response when no record is found.
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Record found and returned |
+| `404` | No record exists for the given NO. RESGUARDO |
+| `500` | Internal server error |
+
+## Example
+
+```bash
+curl "http://localhost:3000/api/upload/search/1%20ATTO"
+```
+
+### 200 — record found
+
+```json
+{
+  "found": true,
+  "noResguardo": "1 ATTO",
+  "collection": "muebles",
+  "record": {
+    "_id": "6998a265860465eb79ac71a5",
+    "noResguardo": "1 ATTO",
+    "descripcion": "MESAS CUADRADAS DE MADERA",
+    "resguardante": "YOCELYN TOVAR MENDOZA",
+    "unidadAdmin": "PRESIDENCIA MUNICIPAL",
+    "ubicacion": "CAFETERIA",
+    "condicion": "REGULAR"
+  }
+}
+```
+
+### 404 — record not found
+
+```json
+{
+  "found": false,
+  "noResguardo": "999 XYZ",
+  "message": "No existe ningún registro con NO. RESGUARDO = \"999 XYZ\""
+}
+```

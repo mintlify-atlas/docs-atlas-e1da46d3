@@ -1,0 +1,98 @@
+---
+title: "Batch upload multiple asset images at once"
+description: "Upload up to 200 heritage asset images in a single multipart request. Mixed-collection batches are classified and routed to Cloudinary automatically."
+---
+
+When you have an entire folder of asset images ready to process, the batch endpoint lets you send all of them in one request instead of uploading files one by one. The service looks up each file's matching MongoDB record independently, so you do not need to pre-sort files by collection before uploading.
+
+## Limits
+
+| Constraint | Value |
+|---|---|
+| Maximum files per request | 200 |
+| Maximum size per file | 200 MB |
+| Accepted formats | JPEG, PNG, WebP, GIF, TIFF |
+
+## Send a batch request
+
+Use the `images` form field (repeated for each file) to submit multiple files to `POST /api/upload/batch`.
+
+### curl
+
+```bash
+curl -X POST http://localhost:3000/api/upload/batch \
+  -F "images=@/path/to/1 ATTO.jpg" \
+  -F "images=@/path/to/2 COMP.png" \
+  -F "images=@/path/to/33 CTR.jpg"
+```
+
+To upload an entire directory using `xargs`:
+
+```bash
+ls /path/to/images/ | xargs -I {} \
+  curl -X POST http://localhost:3000/api/upload/batch \
+    -F "images=@/path/to/images/{}"
+```
+
+### HTTPie
+
+```bash
+http --form POST http://localhost:3000/api/upload/batch \
+  images@/path/to/1\ ATTO.jpg \
+  images@/path/to/2\ COMP.png \
+  images@/path/to/33\ CTR.jpg
+```
+
+## Batch response
+
+The service processes all files before responding. The response always includes a summary and a per-file results array:
+
+```json
+{
+  "total": 3,
+  "uploaded": 2,
+  "failed": 1,
+  "results": [
+    {
+      "success": true,
+      "filename": "1 ATTO.jpg",
+      "noResguardo": "1 ATTO",
+      "collection": "muebles"
+    },
+    {
+      "success": true,
+      "filename": "2 COMP.png",
+      "noResguardo": "2 COMP",
+      "collection": "computo"
+    },
+    {
+      "success": false,
+      "filename": "999 XYZ.jpg",
+      "error": "No se encontró en ninguna colección"
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `total` | Total number of files received |
+| `uploaded` | Number of files successfully uploaded to Cloudinary |
+| `failed` | Number of files that could not be matched or uploaded |
+| `results` | Per-file outcome, in submission order |
+
+## Partial failures
+
+When some files in a batch fail, the service does not stop. It continues processing every remaining file and reports all outcomes together at the end. A failed file does not affect the upload of other files in the same request.
+
+## Automatic collection classification
+
+You do not need to separate files by collection before uploading. The service searches MongoDB across all collections for each file's `NO. RESGUARDO` and assigns the correct `bienes/{collection}` folder in Cloudinary automatically. A single batch can contain images belonging to `muebles`, `computo`, `control`, or any other collection.
+
+<Note>
+  The `bienes_control` collection is always searched first. If a `NO. RESGUARDO` exists in `bienes_control`, that record takes priority over any match in other collections.
+</Note>
+
+<Warning>
+  Files that do not have a matching `NO. RESGUARDO` in any MongoDB collection are **not uploaded** to Cloudinary. They appear in the `results` array with `"success": false`. Check the `failed` count and review the results before considering a batch complete.
+</Warning>

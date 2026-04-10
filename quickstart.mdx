@@ -1,80 +1,122 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Patrimonio LoadImages"
+description: "Learn how to install Patrimonio LoadImages, configure your Cloudinary and MongoDB credentials, and upload your first asset image in minutes."
 ---
 
-## Get started in three steps
+This guide walks you through cloning the repository, setting up your credentials, starting the service, and making your first upload request. By the end you will have a running instance connected to your Cloudinary account and MongoDB database, ready to process heritage asset images.
 
-Get your documentation site running locally and make your first customization.
+<Tip>
+  Before you start, make sure your image files are named after their NO. RESGUARDO value exactly as it appears in the database — for example, `1 ATTO.jpg` for a record where NO. RESGUARDO is `1 ATTO`. This naming convention is what makes the automatic matching work.
+</Tip>
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Clone the repository and install dependencies">
+    Clone the project from GitHub and install its Node.js dependencies.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    git clone https://github.com/Dari175/Patrimonio-LoadImages.git
+    cd Patrimonio-LoadImages
+    npm install
+    ```
 
-### Step 2: Deploy your changes
+    The service requires Node.js 18 or later. After installation, the `src/` directory contains the full application source.
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+  <Step title="Configure your environment variables">
+    Copy the example environment file and fill in your credentials.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    cp .env.example .env
+    ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    Open `.env` in your editor and replace the placeholder values with your actual Cloudinary API keys, MongoDB connection string, and database name:
 
-### Step 3: Go live
+    ```bash
+    CLOUDINARY_CLOUD_NAME=your_cloud_name
+    CLOUDINARY_API_KEY=your_api_key
+    CLOUDINARY_API_SECRET=your_api_secret
+    MONGO_URI=mongodb+srv://username:password@cluster0.jy2fgtv.mongodb.net/?appName=Cluster0
+    MONGO_DB_NAME=PatrimonioDB
+    PORT=3000
+    NODE_ENV=development
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    See the [Configuration](/configuration) page for a full description of each variable and the MongoDB SRV fallback behavior.
+  </Step>
 
-## Next steps
+  <Step title="Start the service">
+    Use the development command for auto-reload on file changes, or the production command for a stable process.
 
-Now that you have your docs running, explore these key features:
+    ```bash
+    # Development (auto-reload with nodemon)
+    npm run dev
 
-<CardGroup cols={2}>
+    # Production
+    npm start
+    ```
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    When the service starts successfully, you will see output similar to:
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+    ```
+    ✅ MongoDB conectado (SRV) — db: PatrimonioDB
+    🚀 Servidor corriendo en http://localhost:3000
+    ```
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    The service is now listening at `http://localhost:3000` (or whichever port you set in `PORT`).
+  </Step>
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+  <Step title="Upload your first image">
+    Send a `POST` request to `/api/upload/single` with a form-data body containing the image file. The filename must match the NO. RESGUARDO of an existing record in your database.
 
-</CardGroup>
+    ```bash
+    curl -X POST http://localhost:3000/api/upload/single \
+      -F "image=@/path/to/1 ATTO.jpg"
+    ```
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+    The service will:
+    1. Extract `1 ATTO` from the filename
+    2. Search MongoDB for a record with that NO. RESGUARDO
+    3. Upload the file to Cloudinary at `bienes/{collection}/1 ATTO`
+    4. Return the full asset record with the image URL
+
+    A successful response looks like this:
+
+    ```json
+    {
+      "success": true,
+      "filename": "1 ATTO.jpg",
+      "noResguardo": "1 ATTO",
+      "collection": "muebles",
+      "url": "https://res.cloudinary.com/your_cloud/image/upload/bienes/muebles/1_ATTO.jpg"
+    }
+    ```
+  </Step>
+
+  <Step title="Verify the upload">
+    Confirm the image is stored and linked by retrieving it with a `GET` request using the NO. RESGUARDO value.
+
+    ```bash
+    curl http://localhost:3000/api/upload/images/1%20ATTO
+    ```
+
+    The response returns the stored Cloudinary record for that asset:
+
+    ```json
+    {
+      "ok": true,
+      "total": 1,
+      "imagenes": [
+        {
+          "noResguardo": "1 ATTO",
+          "collection": "muebles",
+          "url": "https://res.cloudinary.com/your_cloud/image/upload/bienes/muebles/1_ATTO.jpg",
+          "public_id": "bienes/muebles/1_ATTO",
+          "createdAt": "2026-04-10T12:00:00.000Z"
+        }
+      ]
+    }
+    ```
+
+    You are now ready to integrate Patrimonio LoadImages into your workflow or explore the full [API Reference](/api/overview).
+  </Step>
+</Steps>

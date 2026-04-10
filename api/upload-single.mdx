@@ -1,0 +1,85 @@
+---
+title: "POST /api/upload/single"
+description: "POST /api/upload/single — upload one image to Cloudinary and link it to its MongoDB heritage asset record. Returns the Cloudinary URL and collection name."
+---
+
+This endpoint accepts a single image file, derives the NO. RESGUARDO identifier from the filename (stripping the extension), searches all MongoDB collections for a matching record, and — if found — uploads the file to Cloudinary under the `bienes/<collection>/<noResguardo>` path. The response includes both the Cloudinary upload result and the full matched record.
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/upload/single`  
+**Content-Type:** `multipart/form-data`
+
+<ParamField body="image" type="file" required>
+  The image file to upload. Must be a `multipart/form-data` field named `image`. Accepted formats: JPEG, PNG, WebP, GIF, TIFF. Maximum size: 200 MB.
+</ParamField>
+
+<Note>
+  The filename is used to derive the NO. RESGUARDO value. Name your file exactly as the asset's NO. RESGUARDO (e.g., `1 ATTO.jpg` maps to `1 ATTO`).
+</Note>
+
+## Response fields
+
+<ResponseField name="success" type="boolean" required>
+  `true` when the image was uploaded and linked successfully; `false` when no matching record was found.
+</ResponseField>
+
+<ResponseField name="filename" type="string" required>
+  Original filename as received by the server.
+</ResponseField>
+
+<ResponseField name="noResguardo" type="string" required>
+  The NO. RESGUARDO value derived from the filename (extension stripped, whitespace trimmed).
+</ResponseField>
+
+<ResponseField name="collection" type="string">
+  Name of the MongoDB collection where the matching record was found. Only present when `success` is `true`.
+</ResponseField>
+
+<ResponseField name="url" type="string">
+  Cloudinary HTTPS URL for the uploaded image. Only present when `success` is `true`.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  Human-readable error message. Only present when `success` is `false`.
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Image uploaded and record linked successfully |
+| `400` | No file included in the request (`image` field missing) |
+| `413` | File exceeds the 200 MB size limit |
+| `422` | File received but no matching record found in any collection |
+
+## Example
+
+```bash
+curl -X POST http://localhost:3000/api/upload/single \
+  -F "image=@/path/to/1 ATTO.jpg"
+```
+
+### 200 — success
+
+```json
+{
+  "success": true,
+  "filename": "1 ATTO.jpg",
+  "noResguardo": "1 ATTO",
+  "collection": "muebles",
+  "url": "https://res.cloudinary.com/your_cloud/image/upload/bienes/muebles/1_ATTO.jpg"
+}
+```
+
+### 422 — no matching record
+
+```json
+{
+  "success": false,
+  "filename": "999 XYZ.jpg",
+  "noResguardo": "999 XYZ",
+  "error": "No se encontró ningún registro con NO. RESGUARDO = \"999 XYZ\" en ninguna colección."
+}
+```

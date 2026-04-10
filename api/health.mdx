@@ -1,0 +1,48 @@
+---
+title: "GET /health"
+description: "Service health check endpoint that returns the current status and server timestamp. Use this to verify the service is running and reachable."
+---
+
+This endpoint returns the current operational status of the Patrimonio LoadImages service along with the server's current UTC timestamp. It does not check database or Cloudinary connectivity — it only confirms that the Express process is running and accepting requests. Use it for uptime monitoring, container readiness probes, or a quick sanity check after deployment.
+
+## Request
+
+**Method:** `GET`  
+**Path:** `/health`
+
+This endpoint takes no parameters.
+
+## Response fields
+
+<ResponseField name="status" type="string" required>
+  Always `"ok"` when the service is running.
+</ResponseField>
+
+<ResponseField name="timestamp" type="string" required>
+  Current server time in ISO 8601 format (UTC).
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Service is running |
+
+<Tip>
+  If you are deploying with Docker or Kubernetes, point your health check or readiness probe at `GET /health`. It responds quickly with no database I/O, making it suitable for high-frequency polling.
+</Tip>
+
+## Example
+
+```bash
+curl http://localhost:3000/health
+```
+
+### 200 — service running
+
+```json
+{
+  "status": "ok",
+  "timestamp": "2024-07-17T14:22:13.456Z"
+}
+```

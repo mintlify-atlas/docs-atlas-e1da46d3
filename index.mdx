@@ -1,97 +1,55 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Patrimonio LoadImages: Heritage Asset Image Service"
+description: "Node.js microservice for uploading and managing municipal heritage asset images to Cloudinary with automatic record matching via MongoDB."
 ---
 
-## Setting up
+Patrimonio LoadImages is a REST API microservice built for the Ayuntamiento de Atotonilco de Tula. It connects your heritage asset records in MongoDB with image storage in Cloudinary — matching each uploaded image to its asset record by **NO. RESGUARDO** automatically, with no manual organization required.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get the service running and upload your first image in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Set up your Cloudinary and MongoDB credentials
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Explore all endpoints with request and response schemas
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Batch Uploads" icon="layer-group" href="/guides/batch-uploads">
+    Upload entire folders of mixed asset images in one request
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Configure credentials">
+    Copy `.env.example` to `.env` and fill in your Cloudinary API keys and MongoDB connection string.
+  </Step>
+  <Step title="Start the service">
+    Run `npm start` (or `npm run dev` for development with auto-reload). The service connects to MongoDB and begins listening for requests.
+  </Step>
+  <Step title="Upload images">
+    Send a `POST /api/upload/single` request with an image file named after its **NO. RESGUARDO** (e.g., `1 ATTO.jpg`). The service looks up the record, uploads to Cloudinary, and returns the full asset details.
+  </Step>
+  <Step title="Verify and query">
+    Use `GET /api/upload/images/:noResguardo` to retrieve stored image URLs for any asset record, or check the health endpoint to confirm the service is running.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Key features
 
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Automatic record matching" icon="magnifying-glass">
+    Images are matched to MongoDB records by filename — just name your file after the NO. RESGUARDO and the service does the rest.
+  </Card>
+  <Card title="Mixed-collection batch uploads" icon="images">
+    Upload folders containing assets from different collections (muebles, cómputo, control) simultaneously. The service classifies each file automatically.
+  </Card>
+  <Card title="Cloudinary organization" icon="folder-tree">
+    Images are stored under `bienes/{collection}/{noResguardo}` with context metadata for easy retrieval and filtering.
+  </Card>
+  <Card title="Deduplication" icon="copy">
+    Re-uploading an image updates the existing Cloudinary record rather than creating duplicates, keeping storage clean.
+  </Card>
+</CardGroup>

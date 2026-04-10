@@ -1,0 +1,95 @@
+---
+title: "GET /api/upload/images/:noResguardo"
+description: "Retrieve all Cloudinary image records stored for a given NO. RESGUARDO. Returns URLs, public IDs, and upload timestamps from the imagenes collection."
+---
+
+This endpoint queries the `imagenes` MongoDB collection and returns the upload record associated with the given NO. RESGUARDO. The service maintains one record per `noResguardo` + `collection` combination — re-uploading the same image updates the existing record rather than creating a new one. Each record contains the Cloudinary URL, public ID, the asset collection, and timestamps. Use this endpoint to check whether an image has already been uploaded for a specific asset before running another upload.
+
+## Request
+
+**Method:** `GET`  
+**Path:** `/api/upload/images/:noResguardo`
+
+<ParamField path="noResguardo" type="string" required>
+  The NO. RESGUARDO value to look up. URL-encode any spaces or special characters (e.g., `1%20ATTO` for `1 ATTO`). The server trims leading and trailing whitespace automatically.
+</ParamField>
+
+## Response fields
+
+<ResponseField name="ok" type="boolean" required>
+  Always `true` on a successful response.
+</ResponseField>
+
+<ResponseField name="total" type="number" required>
+  Total number of image records found for the given NO. RESGUARDO. Returns `0` when no images have been uploaded yet.
+</ResponseField>
+
+<ResponseField name="imagenes" type="object[]" required>
+  Array of image records from the `imagenes` collection. Empty array when no images exist.
+  <Expandable title="properties">
+    <ResponseField name="noResguardo" type="string">
+      NO. RESGUARDO value this image is associated with.
+    </ResponseField>
+    <ResponseField name="collection" type="string">
+      MongoDB collection of the matched asset record (e.g., `muebles`, `computo`).
+    </ResponseField>
+    <ResponseField name="url" type="string">
+      Cloudinary HTTPS URL for the image.
+    </ResponseField>
+    <ResponseField name="public_id" type="string">
+      Cloudinary public ID for the image asset.
+    </ResponseField>
+    <ResponseField name="createdAt" type="string">
+      ISO 8601 timestamp of when the image record was first created.
+    </ResponseField>
+    <ResponseField name="updatedAt" type="string">
+      ISO 8601 timestamp of the most recent update to the image record.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Query completed — check `total` to see how many images were found |
+| `500` | Internal server error (e.g., database connection failure) |
+
+<Note>
+  A `200` response with `total: 0` and an empty `imagenes` array means no images have been uploaded for that NO. RESGUARDO yet. This is not an error.
+</Note>
+
+## Example
+
+```bash
+curl "http://localhost:3000/api/upload/images/1%20ATTO"
+```
+
+### 200 — images found
+
+```json
+{
+  "ok": true,
+  "total": 1,
+  "imagenes": [
+    {
+      "noResguardo": "1 ATTO",
+      "collection": "muebles",
+      "url": "https://res.cloudinary.com/your_cloud/image/upload/bienes/muebles/1_ATTO.jpg",
+      "public_id": "bienes/muebles/1_ATTO",
+      "createdAt": "2024-07-17T14:22:13.000Z",
+      "updatedAt": "2024-07-17T14:22:13.000Z"
+    }
+  ]
+}
+```
+
+### 200 — no images uploaded yet
+
+```json
+{
+  "ok": true,
+  "total": 0,
+  "imagenes": []
+}
+```

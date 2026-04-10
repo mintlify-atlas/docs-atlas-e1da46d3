@@ -1,0 +1,79 @@
+---
+title: "Upload a single heritage asset image"
+description: "Upload a single image to Cloudinary and link it to its MongoDB heritage asset record by naming the file after its NO. RESGUARDO identifier."
+---
+
+When you upload a single image, the service extracts the filename (without its extension), uses it to look up the matching asset record in MongoDB, and then streams the file to Cloudinary under the correct collection folder. The resulting Cloudinary URL is stored back in the `imagenes` collection so you can retrieve it later.
+
+## Naming convention
+
+The filename you upload **must exactly match** the asset's `NO. RESGUARDO` field in MongoDB, excluding the file extension. Spaces are preserved in the lookup but replaced with underscores in the Cloudinary `public_id`.
+
+| Filename on disk | NO. RESGUARDO looked up | Cloudinary public_id |
+|---|---|---|
+| `1 ATTO.jpg` | `1 ATTO` | `bienes/muebles/1_ATTO` |
+| `12 LAP.png` | `12 LAP` | `bienes/computo/12_LAP` |
+
+## Supported formats and size limit
+
+The service accepts the following image formats:
+
+- JPEG (`.jpg`, `.jpeg`)
+- PNG (`.png`)
+- WebP (`.webp`)
+- GIF (`.gif`)
+- TIFF (`.tiff`, `.tif`)
+
+The maximum file size per upload is **200 MB**.
+
+## Upload a single image
+
+<Steps>
+  <Step title="Prepare your file">
+    Rename your image so that the filename (without extension) exactly matches the asset's `NO. RESGUARDO` value. For example, if the resguardo number is `1 ATTO`, the file must be named `1 ATTO.jpg`.
+  </Step>
+  <Step title="Send the request">
+    Use the `image` form field to submit the file to `POST /api/upload/single`:
+
+    ```bash
+    curl -X POST http://localhost:3000/api/upload/single \
+      -F "image=@/path/to/1 ATTO.jpg"
+    ```
+  </Step>
+  <Step title="Check the response">
+    On success, the service returns the filename, the matched collection, and the Cloudinary URL:
+
+    ```json
+    {
+      "success": true,
+      "filename": "1 ATTO.jpg",
+      "noResguardo": "1 ATTO",
+      "collection": "muebles",
+      "url": "https://res.cloudinary.com/your_cloud/image/upload/bienes/muebles/1_ATTO.jpg"
+    }
+    ```
+  </Step>
+</Steps>
+
+## When no record is found
+
+If the filename does not match any `NO. RESGUARDO` in any MongoDB collection, the service returns a `422` error and does not upload the file to Cloudinary:
+
+```json
+{
+  "success": false,
+  "filename": "999 XYZ.jpg",
+  "error": "No se encontró en ninguna colección"
+}
+```
+
+## Uploading a duplicate
+
+If you upload a file whose `NO. RESGUARDO` already has an image stored, the service overwrites the existing asset rather than creating a duplicate:
+
+- **Cloudinary**: the upload uses `overwrite: true`, replacing the existing asset at the same `public_id`.
+- **MongoDB `imagenes` collection**: the record is upserted, so the `url`, `public_id`, and `updatedAt` fields are updated in place.
+
+<Tip>
+  Before uploading, call `GET /api/upload/search/:noResguardo` to confirm that a matching record exists in MongoDB. This lets you catch naming mismatches before the upload attempt. See [Look up asset records before uploading](/guides/record-lookup) for details.
+</Tip>

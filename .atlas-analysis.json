@@ -1,0 +1,61 @@
+{
+  "projectType": "api-service",
+  "projectName": "Patrimonio LoadImages",
+  "projectDescription": "A Node.js microservice for uploading and managing municipal heritage asset images to Cloudinary, with automatic record matching via MongoDB.",
+  "theme": "luma",
+  "primaryColor": "#040404",
+  "lightColor": "#354dc4",
+  "darkColor": "#94a4e4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "configuration"]
+          },
+          {
+            "group": "Guides",
+            "pages": ["guides/uploading-images", "guides/batch-uploads", "guides/record-lookup", "guides/cloudinary-structure"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/overview",
+              "api/upload-single",
+              "api/upload-batch",
+              "api/search-record",
+              "api/list-collections",
+              "api/get-images",
+              "api/health"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Single image upload with automatic record matching by NO. RESGUARDO",
+    "Batch upload of up to 200 images per request with per-file status reporting",
+    "Dynamic cross-collection search across all MongoDB collections",
+    "Automatic Cloudinary folder organization by asset collection (muebles, cómputo, control, etc.)",
+    "MongoDB SRV connection with automatic non-SRV fallback",
+    "Image deduplication: existing records are updated rather than duplicated",
+    "File type validation for JPEG, PNG, WebP, GIF, and TIFF formats",
+    "Record lookup endpoint for pre-upload validation"
+  ],
+  "publicApiSurface": [
+    "POST /api/upload/single",
+    "POST /api/upload/batch",
+    "GET /api/upload/search/:noResguardo",
+    "GET /api/upload/collections",
+    "GET /api/upload/images/:noResguardo",
+    "GET /health"
+  ]
+}

@@ -1,0 +1,64 @@
+---
+title: "Patrimonio LoadImages: Image microservice overview"
+description: "Patrimonio LoadImages links heritage asset records in MongoDB to Cloudinary images via NO. RESGUARDO — the asset's unique identifier."
+---
+
+Patrimonio LoadImages is a Node.js/Express microservice built to solve a specific problem: getting scanned or photographed heritage asset images into structured cloud storage and linking them to the right database record — automatically, without manual intervention. It accepts image uploads, reads the filename as a **NO. RESGUARDO** identifier, finds the matching record in MongoDB, stores the image in Cloudinary under a predictable folder path, and returns the full asset details in a single API call.
+
+## Core concept: filename as identifier
+
+Every physical heritage asset managed by the Ayuntamiento de Atotonilco de Tula has a unique **NO. RESGUARDO** — a custody number that appears on inventory records. Patrimonio LoadImages uses this number as the bridge between your image files and your database records.
+
+When you upload a file named `1 ATTO.jpg`, the service strips the extension, searches MongoDB for a record where the NO. RESGUARDO field equals `1 ATTO`, and stores the image in Cloudinary at `bienes/{collection}/1 ATTO`. No mapping files, no manual configuration, no renaming needed — the filename is the lookup key.
+
+The service searches MongoDB collections dynamically. It always checks `bienes_control` first, then queries all other collections in the `PatrimonioDB` database until it finds a match.
+
+<Note>
+  File naming is critical. Your image filename (without extension) must exactly match the NO. RESGUARDO value in the database record, including spaces and capitalization. A file named `001-ATTO.jpg` will not match a record with NO. RESGUARDO `1 ATTO`.
+</Note>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Automatic record matching" icon="magnifying-glass">
+    Upload a file named after its NO. RESGUARDO and the service finds the matching MongoDB record across all collections automatically — no manual mapping required.
+  </Card>
+  <Card title="Cloudinary organization" icon="folder-tree">
+    Images are stored at `bienes/{collection}/{noResguardo}` with context metadata attached, making retrieval and filtering straightforward from the Cloudinary dashboard or API.
+  </Card>
+  <Card title="Batch uploads" icon="layer-group">
+    Upload up to 200 files in a single request. The service processes them concurrently (5 files at a time by default) and returns a summary of successes and failures.
+  </Card>
+  <Card title="Deduplication" icon="copy">
+    Re-uploading an image for the same NO. RESGUARDO updates the existing Cloudinary asset rather than creating a duplicate, keeping your media library clean.
+  </Card>
+  <Card title="Multi-collection search" icon="database">
+    The service dynamically searches every collection in `PatrimonioDB`, so assets from `bienes_muebles`, `bienes_computo`, `bienes_control`, and others are all handled by the same upload endpoint.
+  </Card>
+  <Card title="Broad format support" icon="image">
+    Accepts JPEG, PNG, WebP, GIF, and TIFF files up to 200 MB each. All formats are validated at the middleware layer before any upload is attempted.
+  </Card>
+</CardGroup>
+
+## Architecture
+
+Patrimonio LoadImages is composed of three layers that work together on every upload request:
+
+**Express (API layer)** handles incoming HTTP requests, validates uploads through the Multer middleware, and returns structured JSON responses. CORS is enabled globally so the service can be consumed from any front-end origin.
+
+**MongoDB (record layer)** stores the heritage asset inventory. The service connects using a standard Mongoose connection with SRV/non-SRV fallback — it tries the Atlas SRV URI first, then falls back to a direct replica set URI automatically if the SRV lookup fails.
+
+**Cloudinary (storage layer)** holds the actual image files. The service uses the Cloudinary Node.js SDK v2 to upload files from memory (no disk writes), attach context metadata, and return permanent URLs that are written back to the MongoDB record.
+
+```
+Client
+  │
+  ▼
+POST /api/upload/single
+  │
+  ├─ Multer validates file type and size
+  ├─ extractResguardo() strips the file extension
+  ├─ findByResguardo() searches MongoDB (bienes_control first, then others)
+  ├─ Cloudinary upload → bienes/{collection}/{noResguardo}
+  └─ Returns asset record + image URL
+```

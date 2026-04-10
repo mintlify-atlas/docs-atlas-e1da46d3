@@ -1,0 +1,84 @@
+---
+title: "Look up asset records before uploading"
+description: "Use the search and collections endpoints to verify MongoDB records exist and inspect collection contents before starting an upload."
+---
+
+Before you upload an image, it is useful to confirm that a matching asset record exists in MongoDB. If the service cannot find a record for a given `NO. RESGUARDO`, it will reject the file without uploading it to Cloudinary. The search and collections endpoints let you validate records and browse collection contents as part of your workflow.
+
+## Search for a record by NO. RESGUARDO
+
+`GET /api/upload/search/:noResguardo` searches all MongoDB collections for the asset record that matches the given resguardo number.
+
+### URL encoding
+
+Resguardo numbers often contain spaces. You must URL-encode spaces as `%20` when building the request URL. For example, `1 ATTO` becomes `1%20ATTO`.
+
+```bash
+curl http://localhost:3000/api/upload/search/1%20ATTO
+```
+
+### Record found (200)
+
+When a match is found, the response includes the collection name and the full asset document:
+
+```json
+{
+  "found": true,
+  "noResguardo": "1 ATTO",
+  "collection": "muebles",
+  "record": {
+    "_id": "6998a265860465eb79ac71a5",
+    "NO. RESGUARDO": "1 ATTO",
+    "descripcion": "MESAS CUADRADAS DE MADERA",
+    "resguardante": "YOCELYN TOVAR MENDOZA",
+    "unidadAdmin": "PRESIDENCIA MUNICIPAL",
+    "ubicacion": "CAFETERIA",
+    "condicion": "REGULAR"
+  }
+}
+```
+
+### Record not found (404)
+
+When no collection contains a document with that resguardo number, the service responds with a `404`:
+
+```json
+{
+  "found": false,
+  "noResguardo": "999 XYZ",
+  "message": "No existe ningún registro con NO. RESGUARDO = \"999 XYZ\""
+}
+```
+
+<Note>
+  The service always searches `bienes_control` first. If a match is found there, the search stops and returns that result. Other collections are only searched when `bienes_control` does not contain a match.
+</Note>
+
+## List all collections
+
+`GET /api/upload/collections` returns every MongoDB collection managed by the service along with its document count. Use this to confirm which collections exist and how many records each one holds.
+
+```bash
+curl http://localhost:3000/api/upload/collections
+```
+
+### Response
+
+```json
+{
+  "ok": true,
+  "collections": [
+    { "collection": "bienes_control", "documents": 1420 },
+    { "collection": "muebles", "documents": 874 },
+    { "collection": "computo", "documents": 312 },
+    { "collection": "inmuebles", "documents": 56 }
+  ]
+}
+```
+
+Each entry in the `collections` array contains:
+
+| Field | Description |
+|---|---|
+| `collection` | MongoDB collection name |
+| `documents` | Number of documents in that collection |

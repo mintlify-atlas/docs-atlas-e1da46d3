@@ -1,0 +1,81 @@
+---
+title: "How images are organized in Cloudinary"
+description: "Patrimonio LoadImages automatically organizes uploads under bienes/{collection}/{public_id} in Cloudinary and tracks URLs in the imagenes MongoDB collection."
+---
+
+When you upload an asset image, the service automatically places it in the correct Cloudinary folder based on the MongoDB collection where the matching record was found. You do not need to specify a folder manually — the organization happens as part of every upload.
+
+## Folder hierarchy
+
+Every image is stored under the `bienes/` root folder, then grouped by collection name:
+
+```
+bienes/{collection}/{public_id}
+```
+
+For example, an image for resguardo `1 ATTO` found in the `muebles` collection is stored at:
+
+```
+bienes/muebles/1_ATTO
+```
+
+## Public ID generation
+
+The Cloudinary `public_id` is derived from the `NO. RESGUARDO` value. All spaces are replaced with underscores to produce a valid, URL-safe identifier:
+
+| NO. RESGUARDO | Cloudinary public_id |
+|---|---|
+| `1 ATTO` | `bienes/muebles/1_ATTO` |
+| `5 PCMU` | `bienes/muebles/5_PCMU` |
+| `12 LAP` | `bienes/computo/12_LAP` |
+| `33 CTR` | `bienes/control/33_CTR` |
+
+## Folder tree example
+
+A deployment with assets spread across multiple collections produces a structure like this:
+
+```
+bienes/
+  muebles/
+    1_ATTO
+    5_PCMU
+  computo/
+    12_LAP
+  control/
+    33_CTR
+```
+
+## Overwrite behavior
+
+If you upload a file for a `NO. RESGUARDO` that already has an image in Cloudinary, the service replaces the existing asset at the same `public_id`. No duplicate assets are created. The `public_id` and folder path remain identical — only the image content and metadata are updated.
+
+## The `imagenes` MongoDB collection
+
+After every successful upload, the service upserts a document into the `imagenes` MongoDB collection. This document links the `NO. RESGUARDO` to its Cloudinary location so you can retrieve the URL later without querying Cloudinary directly.
+
+Each document in `imagenes` has the following structure:
+
+```json
+{
+  "_id": "...",
+  "noResguardo": "1 ATTO",
+  "collection": "muebles",
+  "url": "https://res.cloudinary.com/.../bienes/muebles/1_ATTO.jpg",
+  "public_id": "bienes/muebles/1_ATTO",
+  "createdAt": "2024-09-15T10:22:04.000Z",
+  "updatedAt": "2024-09-15T10:22:04.000Z"
+}
+```
+
+| Field | Description |
+|---|---|
+| `noResguardo` | The asset's resguardo number, used as the lookup key |
+| `collection` | The MongoDB collection where the asset record lives |
+| `url` | The Cloudinary `secure_url` for direct access |
+| `public_id` | The Cloudinary `public_id`, including the folder path |
+| `createdAt` | Timestamp of the first upload |
+| `updatedAt` | Timestamp of the most recent upload or overwrite |
+
+<Tip>
+  To retrieve the stored Cloudinary URL for any asset without re-uploading, call `GET /api/upload/images/:noResguardo`. This reads directly from the `imagenes` collection and returns the URL and public ID for that resguardo number.
+</Tip>

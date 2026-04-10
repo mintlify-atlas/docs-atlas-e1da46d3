@@ -1,0 +1,111 @@
+---
+title: "POST /api/upload/batch"
+description: "Upload up to 200 images in one multipart request. Each file is matched to its MongoDB record independently; failed files don't stop the batch."
+---
+
+This endpoint accepts up to 200 image files in a single `multipart/form-data` request. Each file is processed independently: the service derives the NO. RESGUARDO from its filename, searches MongoDB for a matching record, and uploads to Cloudinary if a match is found. A failure on any individual file does not interrupt the rest of the batch. The response always returns HTTP `200` and includes a per-file results array so you can identify which uploads succeeded and which did not.
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/upload/batch`  
+**Content-Type:** `multipart/form-data`
+
+<ParamField body="images" type="file[]" required>
+  One or more image files to upload. Repeat the `images` field for each file. Accepted formats: JPEG, PNG, WebP, GIF, TIFF. Maximum 200 files per request; maximum 200 MB per file.
+</ParamField>
+
+<Warning>
+  If you send more than 200 files, the request is rejected with HTTP `413` before any files are processed.
+</Warning>
+
+## Response fields
+
+<ResponseField name="total" type="number" required>
+  Total number of files received in the request.
+</ResponseField>
+
+<ResponseField name="uploaded" type="number" required>
+  Number of files that were successfully uploaded to Cloudinary and linked to a record.
+</ResponseField>
+
+<ResponseField name="failed" type="number" required>
+  Number of files that could not be processed (no matching record, unsupported format, etc.).
+</ResponseField>
+
+<ResponseField name="results" type="object[]" required>
+  Per-file result array. Each entry corresponds to one file in the order received.
+  <Expandable title="properties">
+    <ResponseField name="success" type="boolean">
+      `true` if the file was uploaded and linked; `false` otherwise.
+    </ResponseField>
+    <ResponseField name="filename" type="string">
+      Original filename.
+    </ResponseField>
+    <ResponseField name="noResguardo" type="string">
+      NO. RESGUARDO value derived from the filename.
+    </ResponseField>
+    <ResponseField name="collection" type="string">
+      MongoDB collection where the record was found. Only present when `success` is `true`.
+    </ResponseField>
+    <ResponseField name="url" type="string">
+      Cloudinary HTTPS URL for the uploaded image. Only present when `success` is `true`.
+    </ResponseField>
+    <ResponseField name="error" type="string">
+      Human-readable error message. Only present when `success` is `false`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Status codes
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Request processed — check `failed` and `results` for per-file outcomes |
+| `400` | No files included in the request (`images` field missing or empty) |
+| `413` | One or more files exceed 200 MB, or more than 200 files were sent |
+
+<Info>
+  The batch endpoint always returns `200`, even when every file fails. A `400` is only returned when no files were included at all.
+</Info>
+
+## Example
+
+```bash
+curl -X POST http://localhost:3000/api/upload/batch \
+  -F "images=@/path/to/1 ATTO.jpg" \
+  -F "images=@/path/to/2 COMP.png" \
+  -F "images=@/path/to/999 XYZ.jpg"
+```
+
+### 200 — partial success
+
+```json
+{
+  "total": 3,
+  "uploaded": 2,
+  "failed": 1,
+  "results": [
+    {
+      "success": true,
+      "filename": "1 ATTO.jpg",
+      "noResguardo": "1 ATTO",
+      "collection": "muebles",
+      "url": "https://res.cloudinary.com/..."
+    },
+    {
+      "success": true,
+      "filename": "2 COMP.png",
+      "noResguardo": "2 COMP",
+      "collection": "computo",
+      "url": "https://res.cloudinary.com/..."
+    },
+    {
+      "success": false,
+      "filename": "999 XYZ.jpg",
+      "noResguardo": "999 XYZ",
+      "error": "No se encontró en ninguna colección"
+    }
+  ]
+}
+```
